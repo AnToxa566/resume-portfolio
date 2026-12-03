@@ -49,7 +49,7 @@ export default async function CaseStudyPage({
           <CaseStudyNarrative label="Problem" paragraphs={study.problem} />
           <CaseStudyStack stack={study.stack} />
           <CaseStudyDecisions decisions={study.decisions} />
-          <CaseStudyOutcome outcome={study.outcome} />
+          {study.outcome && <CaseStudyOutcome outcome={study.outcome} />}
           <CaseStudyNarrative label="Trade-offs" paragraphs={study.tradeoffs} />
           <CaseStudyNext study={next} />
           <Contact />

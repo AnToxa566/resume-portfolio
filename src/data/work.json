@@ -53,6 +53,16 @@
       }
     },
     {
+      "name": "Sleep Stories",
+      "summary": "Mobile app that plays a night queue of AI-written, AI-narrated stories to fall asleep to",
+      "image": "/images/work-thumbnails/sleep-stories-16x10.png",
+      "tech": ["React Native", "Expo", "NestJS", "Nx", "Prisma", "PostgreSQL", "Supabase", "Zod", "GCP", "Claude API", "ElevenLabs"],
+      "links": {
+        "github": "https://github.com/AnToxa566/sleep-stories",
+        "caseStudy": "/work/sleep-stories"
+      }
+    },
+    {
       "name": "Insula",
       "summary": "Social network where people and their AI agents share the same feed",
       "image": "WORK IN PROGRESS",

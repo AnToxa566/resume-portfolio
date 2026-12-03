@@ -567,6 +567,94 @@
     ]
   },
   {
+    "slug": "sleep-stories",
+    "name": "Sleep Stories",
+    "summary": "Mobile app that plays a night queue of AI-written, AI-narrated stories to fall asleep to.",
+    "heroImage": "/images/case-heroes/sleep-stories-16x9.png",
+    "links": {
+      "code": "https://github.com/AnToxa566/sleep-stories"
+    },
+    "meta": {
+      "type": "Personal project",
+      "year": "2026 — Present",
+      "duration": { "start": "2026-10" },
+      "team": "Solo"
+    },
+    "context": [
+      "Sleep Stories plays a queue of short stories (facts, fairy tales, historical tales) so a person can fall asleep to them. Claude writes each story and ElevenLabs narrates it in the voice the listener picked during onboarding. A story runs one to three minutes, and a typical night is two or three of them.",
+      "I built it for my wife, and in practice it has exactly one user. It ships as a signed APK installed by hand, with no store listing, and every infrastructure choice is the cheapest one that works. I started in October 2026, it reached production a month later, and it has been in daily use since. Most of the code was written by AI coding agents working under a rule set I wrote and maintain. I designed the architecture, approved every plan before any code was written, and read every change before committing it."
+    ],
+    "problem": [
+      "Every story costs real money: one model call for the text and one text-to-speech request for the audio, and the audio is the expensive part. The first plan generated every story that entered the queue, which meant paying for stories nobody would ever play. For a project paid out of my own pocket, spending had to have a hard ceiling that no bug, retry or background job could get past.",
+      "The second problem is the night itself. The listener is falling asleep, the screen is dark, and Android stops JavaScript timers once the app is in the background. The original idea was to ask aloud 'are you asleep?' at the end of the queue and listen for an answer. Whatever replaced it had to work for someone half-asleep, and it couldn't depend on anything Android pauses."
+    ],
+    "stack": {
+      "intro": "An Nx monorepo with three projects: an Expo (React Native) app, a NestJS API, and a contracts package of Zod schemas. Both apps import the contracts and never import each other. The app talks to two things only: the API, and Supabase Auth for sign-in. It never queries a table and never holds a provider key. The API runs on Cloud Run (scale to zero, at most one instance) and reaches PostgreSQL on Supabase through Prisma, with row-level security enabled on every table and no policies. Background work goes through Cloud Tasks, and Cloud Scheduler sweeps stuck jobs. Audio is stored in a private bucket and reaches the phone as short-lived signed URLs, which expo-audio streams, with a lock-screen control.",
+      "diagram": {
+        "label": "GENERATION PATH",
+        "nodes": [
+          {
+            "boxes": [
+              { "title": "Android app", "subtitle": "Expo · expo-audio · signed APK" }
+            ]
+          },
+          {
+            "connector": "plain",
+            "connectorLabel": "SUPABASE JWT",
+            "boxes": [
+              { "title": "NestJS API", "subtitle": "Cloud Run · limit checked under row lock" }
+            ]
+          },
+          {
+            "connector": "signal",
+            "connectorLabel": "CLOUD TASKS · GOOGLE OIDC",
+            "boxes": [
+              { "title": "Suggest Topics", "subtitle": "automatic, capped" },
+              { "title": "Write Story", "subtitle": "only on a tap" },
+              { "title": "Render Audio", "subtitle": "chained after the text" }
+            ]
+          },
+          {
+            "connector": "plain",
+            "muted": true,
+            "boxes": [
+              { "title": "PostgreSQL", "subtitle": "Supabase · Prisma · RLS, no policies" },
+              { "title": "Audio storage", "subtitle": "private bucket · signed URLs" },
+              { "title": "Providers", "subtitle": "Claude Haiku · ElevenLabs" }
+            ]
+          }
+        ]
+      },
+      "tech": ["TypeScript", "React Native", "Expo", "Expo Router", "Reanimated", "Nx", "NestJS", "Prisma", "PostgreSQL", "Supabase", "Zod", "Cloud Run", "Cloud Tasks", "Cloud Scheduler", "Claude API", "ElevenLabs", "Jest", "Docker"]
+    },
+    "decisions": [
+      {
+        "title": "Nothing that costs money starts on its own",
+        "body": "A story has three stages: topic, text and audio. Choosing topics is the only automatic stage, and it is capped. The text and the audio are created only when the person taps, and each tap spends one of five generations per rolling 24 hours. A failed generation gives its slot back. The server checks the allowance while holding a lock on the user's row, so two taps at once can't both slip under the limit. A guard test fails the build if a story job is created anywhere except the one explicit start."
+      },
+      {
+        "title": "Cloud Tasks instead of a worker",
+        "body": "Cloud Run throttles the CPU once a response is sent, so work started after the response can't be trusted to finish. Every job is a database row plus one Cloud Task that calls back into an internal endpoint, and that endpoint accepts only a Google OIDC token. Before doing anything, a job claims itself in one SQL statement with a 10-minute lease and an attempt counter used as a fence. A duplicate delivery finds the lease and backs off, and a slow run whose lease was taken over can't mark itself as succeeded. That covers retries without Redis or a queue library."
+      },
+      {
+        "title": "A story is generated whole",
+        "body": "Each story takes one model call, one text-to-speech request and produces one audio file. There is no chunking, no ffmpeg and no audio post-processing. Stories are short (at most about 3,500 characters, against a 10,000-character limit per request), so the obvious pipeline is also the correct one. Splitting the work into jobs changed who makes each call, not how many calls a story needs."
+      },
+      {
+        "title": "Content has no owner, typed text has no audience",
+        "body": "Topics, stories and audio carry no user column. Everything per person (queue, listens, preferences) lives in separate tables, so a story made for one listener can be offered to another with no migration. The exception is privacy by construction: a topic someone typed, and everything generated from it, is never reused. Only topics the system proposed are shared."
+      },
+      {
+        "title": "Agents write the code, I own the architecture",
+        "body": "A written rule set tells the coding agents what they may import, where code goes and what each part of the system may never do. Each feature starts as a plan of files that I approve before any code is written, and is then built in slices small enough to read in one sitting. Rules that tooling claims to enforce are proven by breaking them on purpose: add the forbidden import, watch lint fail, remove it. The result is fast without being a codebase I don't understand."
+      }
+    ],
+    "tradeoffs": [
+      "Explicit generation makes the app less magical. The queue opens with topics rather than finished stories, and a story needs a model call plus narration before it can play, so the night has to be prepared before bed rather than at it. It's the right trade for a project paid from my own pocket, but it moves some of the work onto the listener.",
+      "Audio accumulates in a storage tier with a 1 GB limit, and there is no cleanup policy yet. Every story ever generated is still there, which is fine for one listener and is the first thing that would break with a hundred."
+    ]
+  },
+  {
     "slug": "vibe",
     "name": "Vibe",
     "summary": "Barbershop site for a two-location shop, with an admin panel the owners run themselves.",

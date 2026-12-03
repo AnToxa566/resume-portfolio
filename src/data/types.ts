@@ -101,7 +101,8 @@ export interface CaseStudy {
   problem: string[];
   stack: CaseStudyStack;
   decisions: CaseStudyDecision[];
-  outcome: CaseStudyOutcome;
+  /** Omit to hide the Outcome section entirely. */
+  outcome?: CaseStudyOutcome;
   tradeoffs: string[];
 }
 
